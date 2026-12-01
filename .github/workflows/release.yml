@@ -55,11 +55,15 @@ jobs:
         with:
           key: ${{ matrix.target }}
       # Static musl binaries (tree-sitter grammars are C) are built with zig as the linker/C compiler.
-      - name: Install zig and cargo-zigbuild
+      - name: Install zig
         if: matrix.zig
-        run: |
-          pip3 install ziglang
-          cargo install --locked cargo-zigbuild
+        run: pip3 install ziglang
+      # Prebuilt binaries of the packaging tools, so jobs don't compile them.
+      - name: Install cargo-zigbuild, cargo-deb and cargo-generate-rpm
+        if: matrix.zig
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild,cargo-deb,cargo-generate-rpm
       - name: Build
         shell: bash
         run: |
@@ -76,10 +80,24 @@ jobs:
           cp "target/${{ matrix.target }}/release/pe" README.md LICENSE NOTICE "$name/"
           tar czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+      # .deb and .rpm packages from the same static binary (metadata in Cargo.toml).
+      # --no-strip: the release profile already strips, and the host strip
+      # can't handle the other architecture.
+      - name: Linux packages (.deb, .rpm)
+        if: matrix.zig
+        shell: bash
+        run: |
+          cargo deb --no-build --no-strip --target ${{ matrix.target }} --output .
+          cargo generate-rpm --target ${{ matrix.target }} --output .
+          for f in *.deb *.rpm; do shasum -a 256 "$f" > "$f.sha256"; done
+          ls -l *.deb *.rpm
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: pe-*.tar.gz*
+          path: |
+            pe-*.tar.gz*
+            *.deb*
+            *.rpm*
 
   publish:
     name: Publish GitHub Release
@@ -91,5 +109,8 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: pe-*.tar.gz*
+          files: |
+            pe-*.tar.gz*
+            *.deb*
+            *.rpm*
           generate_release_notes: true

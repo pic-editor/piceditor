@@ -20,9 +20,27 @@ make install        # same as: cargo install --path . --locked
 
 The binary goes to `~/.cargo/bin/pe`. Make sure that folder is on your `PATH`.
 
-## Release binaries
+## Linux packages
 
-Each tagged release on the [Releases](https://github.com/pic-editor/piceditor/releases) page has tarballs for:
+Each release on the [Releases](https://github.com/pic-editor/piceditor/releases) page has `.deb` and `.rpm` packages for x86_64 and arm64. They install `pe` to `/usr/bin` and have no dependencies, because the binary is statically linked.
+
+Debian, Ubuntu and derivatives:
+
+```sh
+sudo apt install ./pic-editor_X.Y.Z-1_amd64.deb      # arm64: pic-editor_X.Y.Z-1_arm64.deb
+```
+
+Fedora, RHEL, openSUSE and derivatives:
+
+```sh
+sudo dnf install ./pic-editor-X.Y.Z-1.x86_64.rpm     # arm64: pic-editor-X.Y.Z-1.aarch64.rpm
+```
+
+Remove with `sudo apt remove pic-editor` or `sudo dnf remove pic-editor`.
+
+## Release tarballs
+
+For macOS, or a Linux system without `apt` or `dnf`, each release also has tarballs:
 
 | Platform | File |
 |---|---|
@@ -31,7 +49,7 @@ Each tagged release on the [Releases](https://github.com/pic-editor/piceditor/re
 | Linux x86_64 (static) | `pe-vX.Y.Z-x86_64-unknown-linux-musl.tar.gz` |
 | Linux arm64 (static) | `pe-vX.Y.Z-aarch64-unknown-linux-musl.tar.gz` |
 
-Every tarball has a matching `.sha256` file. To install one:
+Every file, packages included, has a matching `.sha256` file. To install a tarball:
 
 ```sh
 shasum -a 256 -c pe-vX.Y.Z-aarch64-apple-darwin.tar.gz.sha256

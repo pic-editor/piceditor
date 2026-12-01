@@ -114,11 +114,16 @@ dist: release ## Package a tarball for this machine into dist/
 		(cd dist && shasum -a 256 $$name.tar.gz > $$name.tar.gz.sha256) && \
 		echo "dist/$$name.tar.gz"
 
-dist-linux: ## Static Linux binaries via cargo-zigbuild (needs zig + cargo-zigbuild)
-	@command -v cargo-zigbuild >/dev/null || { echo "install with: pip3 install ziglang && cargo install cargo-zigbuild"; exit 1; }
+dist-linux: ## Static Linux binaries plus .deb and .rpm packages in dist/ (needs zig, cargo-zigbuild, cargo-deb, cargo-generate-rpm)
+	@for tool in cargo-zigbuild cargo-deb cargo-generate-rpm; do command -v $$tool >/dev/null || { echo "missing $$tool (pip3 install ziglang; cargo install cargo-zigbuild cargo-deb cargo-generate-rpm)"; exit 1; }; done
 	rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-	$(CARGO) zigbuild --release --locked --target x86_64-unknown-linux-musl
-	$(CARGO) zigbuild --release --locked --target aarch64-unknown-linux-musl
+	@mkdir -p dist
+	@for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do \
+		$(CARGO) zigbuild --release --locked --target $$t && \
+		$(CARGO) deb --no-build --no-strip --target $$t --output dist/ && \
+		$(CARGO) generate-rpm --target $$t --output dist/ || exit 1; \
+	done
+	@ls -l dist/*.deb dist/*.rpm
 
 release-prep: ## Start a release PR: branch, version bump, changelog, e.g. make release-prep VERSION=0.2.0
 	@scripts/release-prep.sh "$(VERSION)"
