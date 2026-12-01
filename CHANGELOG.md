@@ -4,6 +4,8 @@ Notable changes to PIC Editor. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 First public version, in development.
 
 ### Added
