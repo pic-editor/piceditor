@@ -1,0 +1,66 @@
+[package]
+name = "pic-editor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "PIC Editor: a fast, non-modal terminal text editor"
+authors = ["Fellipe Henrique <me@fhbash.com>"]
+repository = "https://github.com/pic-editor/piceditor"
+license = "Apache-2.0"
+readme = "README.md"
+keywords = ["editor", "terminal", "tui", "text-editor"]
+categories = ["text-editors", "command-line-utilities"]
+
+[[bin]]
+name = "pe"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+arboard = "3.7.0"
+bytecount = { version = "0.6.9", features = ["runtime-dispatch-simd"] }
+gix = { version = "0.91.0", default-features = false, features = ["status", "dirwalk", "sha1"] }
+globset = "0.4.22"
+ignore = "0.4.35"
+memchr = "2.8.3"
+memmap2 = "0.9.12"
+# Crossterm is used through `ratatui::crossterm` so both always agree on the version.
+ratatui = "0.30.2"
+regex = "1.13.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+similar = "3.2.1"
+streaming-iterator = "0.1.9"
+toml = "1.2.3"
+toml_edit = "0.25.21"
+trash = "5.4.0"
+tree-sitter = "0.27.2"
+tree-sitter-bash = "0.25.1"
+tree-sitter-c = "0.24.2"
+tree-sitter-c-sharp = "0.24.0"
+tree-sitter-cpp = "0.23.4"
+tree-sitter-css = "0.25.0"
+tree-sitter-go = "0.25.0"
+tree-sitter-html = "0.23.2"
+tree-sitter-java = "0.23.5"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-json = "0.24.8"
+tree-sitter-lua = "0.5.0"
+tree-sitter-md = "0.5.4"
+tree-sitter-php = "0.25.2"
+tree-sitter-python = "0.25.0"
+tree-sitter-ruby = "0.23.1"
+tree-sitter-rust = "0.24.2"
+tree-sitter-sequel = "0.3.13"
+tree-sitter-toml-ng = "0.7.0"
+tree-sitter-typescript = "0.23.2"
+tree-sitter-yaml = "0.7.2"
+unicode-width = "0.2.3"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,5 @@
+/target
+/dist/
+# Local working notes, never committed
+/docs/adr/
+/GLOSSARY.md

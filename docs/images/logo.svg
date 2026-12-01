@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="PIC Editor">
+  <title>PIC Editor</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2238E6"/>
+      <stop offset="1" stop-color="#0000AA"/>
+    </linearGradient>
+    <clipPath id="round"><rect width="256" height="256" rx="52"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="256" height="256" fill="url(#bg)"/>
+    <!-- menu bar -->
+    <rect width="256" height="44" fill="#AAAAAA"/>
+    <g fill="#1C1C1C" shape-rendering="crispEdges">
+      <rect x="34" y="18" width="34" height="9"/>
+      <rect x="80" y="18" width="34" height="9"/>
+      <rect x="126" y="18" width="46" height="9"/>
+    </g>
+    <!-- status bar -->
+    <rect y="220" width="256" height="36" fill="#00AAAA"/>
+    <g fill="#063C3C" shape-rendering="crispEdges">
+      <rect x="34" y="234" width="70" height="9"/>
+      <rect x="186" y="234" width="36" height="9"/>
+    </g>
+    <!-- "pe" in pixel letters, then a block cursor -->
+    <g fill="#FFFFFF" shape-rendering="crispEdges">
+      <rect x="38" y="96" width="48" height="12"/><rect x="38" y="108" width="12" height="12"/><rect x="86" y="108" width="12" height="12"/><rect x="38" y="120" width="12" height="12"/><rect x="86" y="120" width="12" height="12"/><rect x="38" y="132" width="48" height="12"/><rect x="38" y="144" width="12" height="12"/><rect x="38" y="156" width="12" height="12"/><rect x="122" y="96" width="36" height="12"/><rect x="110" y="108" width="12" height="12"/><rect x="158" y="108" width="12" height="12"/><rect x="110" y="120" width="60" height="12"/><rect x="110" y="132" width="12" height="12"/><rect x="122" y="144" width="36" height="12"/>
+    </g>
+    <rect x="182" y="96" width="36" height="60" fill="#FFFF55" shape-rendering="crispEdges"/>
+  </g>
+</svg>
