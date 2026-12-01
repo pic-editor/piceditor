@@ -25,3 +25,4 @@ First public version, in development.
 - Themes: classic, dark, light and high-contrast, with a picker that previews them live, and `[colors]` overrides.
 - Rulers, current line highlight, soft wrap, optional line numbers.
 - Performance budgets in CI: startup under 50 ms, first screen of a 1 GB file under 100 ms.
+- Releases include `.deb` and `.rpm` packages for Linux x86_64 and arm64, plus tarballs for macOS and Linux.

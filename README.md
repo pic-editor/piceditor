@@ -38,7 +38,7 @@ With a recent Rust toolchain:
 cargo install --git https://github.com/pic-editor/piceditor --locked
 ```
 
-This installs the `pe` binary. Other options, including release binaries and Homebrew, are in [Installation](docs/installation.md).
+This installs the `pe` binary. Releases also have `.deb` and `.rpm` packages for Linux and binaries for macOS; see [Installation](docs/installation.md).
 
 ## Quick start
 

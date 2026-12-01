@@ -15,6 +15,36 @@ categories = ["text-editors", "command-line-utilities"]
 name = "pe"
 path = "src/main.rs"
 
+# Linux packages built by the Release workflow with cargo-deb and
+# cargo-generate-rpm. The binary is statically linked (musl), so there are no
+# runtime dependencies.
+[package.metadata.deb]
+name = "pic-editor"
+maintainer = "Fellipe Henrique <me@fhbash.com>"
+section = "editors"
+priority = "optional"
+extended-description = """\
+A fast terminal text editor with the keys you already know: Shift selection, \
+Ctrl+C/Ctrl+V, menus and mouse support. Opens files of a gigabyte or more right \
+away, keeps unsaved work safe across crashes, and supports tree-sitter \
+highlighting and language servers. The command is pe."""
+license-file = ["LICENSE", "0"]
+assets = [
+    ["target/release/pe", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/pic-editor/README.md", "644"],
+    ["NOTICE", "usr/share/doc/pic-editor/NOTICE", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "pic-editor"
+summary = "Fast, non-modal terminal text editor"
+assets = [
+    { source = "target/release/pe", dest = "/usr/bin/pe", mode = "755" },
+    { source = "LICENSE", dest = "/usr/share/licenses/pic-editor/LICENSE", mode = "644", doc = true },
+    { source = "NOTICE", dest = "/usr/share/doc/pic-editor/NOTICE", mode = "644", doc = true },
+    { source = "README.md", dest = "/usr/share/doc/pic-editor/README.md", mode = "644", doc = true },
+]
+
 [dependencies]
 anyhow = "1.0.105"
 arboard = "3.7.0"
