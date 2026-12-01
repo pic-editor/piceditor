@@ -64,8 +64,12 @@ The images in `docs/images/` are generated from the real interface by `make scre
 
 ## Releasing
 
-1. Update `CHANGELOG.md`: move entries from *Unreleased* under the new version.
-2. `make tag VERSION=X.Y.Z` bumps `Cargo.toml`, commits and creates the tag locally.
-3. `git push && git push origin vX.Y.Z`.
+Releases go through a pull request like any other change, then a tag on `main` publishes them.
 
-Pushing the tag runs `.github/workflows/release.yml`. It builds macOS (arm64, x86_64) and static Linux (x86_64, arm64) binaries and attaches them, with checksums, to a GitHub release. To publish to Homebrew, fill in the version and checksums in `packaging/homebrew/pic-editor.rb` and commit it to the tap repository.
+1. `make release-prep VERSION=X.Y.Z` starts from an up-to-date `main`, creates the branch `release-X.Y.Z`, sets the version in `Cargo.toml` and `Cargo.lock`, and moves the *Unreleased* entries of `CHANGELOG.md` under a `## [X.Y.Z] - date` heading. It commits that as "Release vX.Y.Z". Edit the changelog wording if needed and amend the commit.
+2. Push the branch, open a pull request, wait for CI and merge it.
+3. On `main`, after `git pull`, run `make tag PUSH=1`. It refuses to run unless you are on a clean `main` that matches `origin/main`, takes the version from `Cargo.toml`, creates the tag `vX.Y.Z` and pushes it. Without `PUSH=1` it only creates the tag locally.
+
+Pushing the tag runs `.github/workflows/release.yml`. It first checks that the tag matches the `Cargo.toml` version and that `CHANGELOG.md` has a section for it. Then it builds macOS (arm64, x86_64) and static Linux (x86_64, arm64) binaries and attaches them, with checksums, to a GitHub release whose notes list the merged pull requests.
+
+Versions with a suffix such as `0.2.0-rc1` work the same way, which is handy for trying the workflow without making a final release. The workflow needs permission to create releases: in the repository's **Settings > Actions > General**, set *Workflow permissions* to *Read and write*. To publish to Homebrew, fill in the version and checksums in `packaging/homebrew/pic-editor.rb` and commit it to the tap repository.
