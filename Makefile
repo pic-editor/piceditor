@@ -15,13 +15,13 @@ HOST    := $(shell rustc -vV 2>/dev/null | sed -n 's/^host: //p')
         test test-one test-all budgets bench screenshots lsp-smoke \
         lint fmt fmt-check check ci doc \
         install uninstall config-init config-check \
-        size dist dist-linux tag clean distclean
+        size dist dist-linux release-prep tag clean distclean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VAR=value]\n\n"} \
 		/^## / {printf "\n\033[1m%s\033[0m\n", substr($$0, 4)} \
 		/^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
-	@printf "\nVariables: ARGS (run args), T (test filter), VERSION (tag), SANDBOX (=%s)\n" "$(SANDBOX)"
+	@printf "\nVariables: ARGS (run args), T (test filter), VERSION (release-prep), PUSH (tag), SANDBOX (=%s)\n" "$(SANDBOX)"
 
 ## Build and run
 
@@ -120,14 +120,11 @@ dist-linux: ## Static Linux binaries via cargo-zigbuild (needs zig + cargo-zigbu
 	$(CARGO) zigbuild --release --locked --target x86_64-unknown-linux-musl
 	$(CARGO) zigbuild --release --locked --target aarch64-unknown-linux-musl
 
-tag: ## Bump the version, commit and tag locally, e.g. make tag VERSION=0.2.0 (doesn't push)
-	@test -n "$(VERSION)" || { echo "usage: make tag VERSION=x.y.z"; exit 1; }
-	@git diff --quiet && git diff --cached --quiet || { echo "working tree not clean"; exit 1; }
-	sed -i.bak 's/^version = ".*"/version = "$(VERSION)"/' Cargo.toml && rm Cargo.toml.bak
-	$(CARGO) check --quiet
-	git commit -am "Release v$(VERSION)"
-	git tag -a v$(VERSION) -m "v$(VERSION)"
-	@echo "Tagged v$(VERSION). Publish with: git push && git push origin v$(VERSION)"
+release-prep: ## Start a release PR: branch, version bump, changelog, e.g. make release-prep VERSION=0.2.0
+	@scripts/release-prep.sh "$(VERSION)"
+
+tag: ## After the release PR is merged: tag main with the Cargo.toml version (PUSH=1 also pushes it)
+	@scripts/tag-release.sh $(if $(PUSH),--push,)
 
 ## Cleanup
 
