@@ -38,6 +38,8 @@ The first build compiles 21 grammars and takes a couple of minutes. Later builds
 
 Ignored tests (run with `-- --ignored`) cover the slower checks: performance budgets, 1 GB timings, a rust-analyzer smoke test, and the screenshot generator.
 
+CI runs formatting, clippy and the tests on Ubuntu, macOS and Fedora (the latest release, in a container).
+
 When you fix a bug, add a test that fails without the fix.
 
 ## Performance budgets
