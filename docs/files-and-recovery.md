@@ -40,7 +40,9 @@ With `restore = false`, quitting asks **Save All / Don't Save / Cancel**. Untitl
 
 ## Sessions
 
-Each project remembers its open Tabs, the cursor and scroll position in each one, the active Tab, and which File Explorer folders are expanded. They are restored the next time you open that project. Turn this off with `[session] restore = false`.
+Each project remembers its open Tabs, the cursor and scroll position in each one, the active Tab, and which File Explorer folders are expanded. They are restored the next time you open that project with `pe` or `pe FOLDER`. Turn this off with `[session] restore = false`.
+
+`pe FILE` doesn't use the session: it opens only that file and doesn't save its Tabs over the folder's session.
 
 ## Two editors on one project
 

@@ -10,6 +10,8 @@ pe file.rs         # opens file.rs; the current folder is the project
 
 The *project* is the folder the File Explorer shows. Quick open and Find in Project search inside it, and `pe` remembers your Tabs separately for each project.
 
+`pe FILE` opens just that file, with the File Explorer hidden (Ctrl+B shows it). It doesn't reopen or save the folder's Tabs, so editing something like `~/.zshrc` leaves the session of the folder you started from untouched. Without a session, quitting with unsaved changes asks whether to save them.
+
 ## The screen
 
 ```
