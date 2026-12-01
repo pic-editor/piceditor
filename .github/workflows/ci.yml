@@ -29,6 +29,28 @@ jobs:
       - name: Tests
         run: cargo test
 
+  # GitHub has no Fedora runners, so the same steps run in a Fedora container.
+  test-fedora:
+    name: Test (fedora-latest)
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      # gcc for the tree-sitter grammars, git for a real checkout and the git
+      # tests, python3 for the fake language server in the LSP tests.
+      - name: Install build dependencies
+        run: dnf install -y --setopt=install_weak_deps=False gcc git python3 curl
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test
+
   performance:
     name: Performance budgets (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
