@@ -897,7 +897,9 @@ mod tests {
         std::fs::write(project.join("a.txt"), "hello\nworld\n").unwrap();
         std::fs::write(project.join(".env"), "SECRET=1\n").unwrap();
         let (tx, _rx) = mpsc::channel();
-        let mut app = App::new(project.clone(), Some(project.join("a.txt")), tx);
+        // Opening the folder (as `pe` or `pe DIR` does), then a file in it.
+        let mut app = App::new(project.clone(), None, tx);
+        app.open_path(&project.join("a.txt"));
         let mut term = Terminal::new(TestBackend::new(70, 10)).unwrap();
         draw(&mut app, &mut term);
 
@@ -955,5 +957,30 @@ mod tests {
         let saved = std::fs::read_to_string(config_dir.join("config.toml")).unwrap();
         assert!(saved.contains("theme = \"dark\"") && saved.contains("rulers = [10]"), "{saved}");
         app.shutdown();
+        drop(app);
+
+        // `pe FILE` shows just the file: no File Explorer, the Tab bar spans
+        // the whole width, and the folder's Session is left alone.
+        let session_path =
+            std::fs::read_dir(tmp.path().join("state/pic-editor/projects")).unwrap().next().unwrap().unwrap().path().join("session.json");
+        let session_before = std::fs::read(&session_path).ok();
+        let (tx3, _rx3) = mpsc::channel();
+        let mut single = App::new(project.clone(), Some(project.join("a.txt")), tx3);
+        assert!(single.single_file);
+        assert!(!single.explorer.visible);
+        assert_eq!(single.tabs.len(), 1);
+        let mut term = Terminal::new(TestBackend::new(70, 10)).unwrap();
+        draw(&mut single, &mut term);
+        let tab_row = row(&term, 1);
+        assert!(tab_row.starts_with(" a.txt"), "Tabs start at the left edge: {tab_row:?}");
+        assert!(!tab_row.contains("File Explorer"));
+        // Without a Session there's no Hot exit: quitting with changes asks.
+        single.editor().insert_text(b"edit");
+        single.execute(Command::Quit);
+        assert!(!single.should_quit);
+        assert!(matches!(single.dialog.as_ref().map(|d| &d.kind), Some(crate::dialog::DialogKind::ConfirmQuit)));
+        single.dialog = None;
+        single.shutdown();
+        assert_eq!(std::fs::read(&session_path).ok(), session_before, "the folder's Session isn't overwritten");
     }
 }

@@ -189,6 +189,10 @@ pub struct App {
     discard_all_unsaved: bool,
     /// The user's answers about language server commands from the project config.
     trust: crate::session::TrustStore,
+    /// Started as `pe FILE`: show just that file. The File Explorer starts
+    /// hidden and the project's Session is neither restored nor saved, so
+    /// opening one file never replaces the folder's Tabs.
+    pub single_file: bool,
     /// Project-defined server commands still waiting for an Allow/Deny answer.
     trust_queue: Vec<config::ProjectCommand>,
     /// Tabs waiting to be announced to their language server (done after the
@@ -266,13 +270,16 @@ impl App {
             lsp_pending: Vec::new(),
             trust,
             trust_queue,
+            single_file: file.is_some(),
             syntax_warming: std::collections::HashSet::new(),
             quitting: false,
             config,
         };
-        app.restore_session();
         if let Some(f) = file {
+            app.explorer.visible = false;
             app.open_path(&f);
+        } else {
+            app.restore_session();
         }
         if app.tabs.is_empty() {
             app.new_tab(Document::untitled());
@@ -1540,7 +1547,7 @@ impl App {
 
     fn request_quit(&mut self) {
         let dirty: Vec<usize> = (0..self.tabs.len()).filter(|&i| self.tabs[i].editor.doc.is_dirty()).collect();
-        let hot_exit = self.config.restore_session && self.state.as_ref().is_some_and(|s| s.owner);
+        let hot_exit = self.config.restore_session && !self.single_file && self.state.as_ref().is_some_and(|s| s.owner);
         if dirty.is_empty() || hot_exit {
             self.should_quit = true;
             return;
@@ -2576,6 +2583,9 @@ impl App {
 
     fn save_session(&mut self, clean_exit: bool) {
         self.session_dirty = false;
+        if self.single_file {
+            return;
+        }
         if let Some(state) = &self.state {
             let s = self.session(clean_exit);
             let _ = state.save_session(&s);
@@ -2699,7 +2709,8 @@ impl App {
     /// Final cleanup on exit: flush journals (Hot exit) or drop them, save the
     /// Session, stop language servers.
     pub fn shutdown(&mut self) {
-        let hot_exit = self.config.restore_session && self.state.as_ref().is_some_and(|s| s.owner) && !self.discard_all_unsaved;
+        let hot_exit =
+            self.config.restore_session && !self.single_file && self.state.as_ref().is_some_and(|s| s.owner) && !self.discard_all_unsaved;
         for t in &mut self.tabs {
             if let Some(mut j) = t.journal.take() {
                 if hot_exit && t.editor.doc.is_dirty() {
