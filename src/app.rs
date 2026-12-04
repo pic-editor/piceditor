@@ -921,7 +921,9 @@ impl App {
             AppEvent::Term(Event::Mouse(m)) => self.on_mouse(m),
             AppEvent::Term(Event::Paste(text)) => {
                 if let Some(d) = &mut self.dialog {
-                    if d.paste(&text) == DialogAction::Changed {
+                    if d.kind == DialogKind::FindInProject && (text.contains('\n') || text.contains('\r')) {
+                        d.message = vec!["Multi-line search isn't supported".into()];
+                    } else if d.paste(&text) == DialogAction::Changed {
                         self.dialog_changed();
                     }
                 } else if !self.explorer.focused {
@@ -1352,7 +1354,11 @@ impl App {
                 let text = self.clipboard().get();
                 if !text.is_empty() {
                     if let Some(d) = &mut self.dialog {
-                        d.paste(&text);
+                        if d.kind == DialogKind::FindInProject && (text.contains('\n') || text.contains('\r')) {
+                            d.message = vec!["Multi-line search isn't supported".into()];
+                        } else if d.paste(&text) == DialogAction::Changed {
+                            self.dialog_changed();
+                        }
                     } else {
                         self.editor().paste_text(&text);
                     }
@@ -1369,6 +1375,23 @@ impl App {
                     tab.editor.doc.convert_line_endings(to, cursor);
                     tab.editor.clamp();
                     self.notify(format!("Line endings: {}", to.label()));
+                }
+            }
+            Command::ToggleComment => {
+                let Some(lang) = self.tab().language else {
+                    return self.notify("This language has no comment syntax");
+                };
+                let syntax = lang.comment_syntax();
+                if syntax.line.is_none() && syntax.block.is_none() {
+                    return self.notify("This language has no comment syntax");
+                }
+                let message = {
+                    let ed = self.editor();
+                    ed.toggle_comment(syntax);
+                    ed.message.take()
+                };
+                if let Some(m) = message {
+                    self.notify(m);
                 }
             }
             Command::Find => self.open_find(false),
@@ -1590,8 +1613,8 @@ impl App {
             self.open_find(false);
             return false;
         }
-        let re = match self.find.build() {
-            Ok(re) => re,
+        let matcher = match self.find.build() {
+            Ok(m) => m,
             Err(e) => {
                 self.notify(e);
                 return false;
@@ -1603,7 +1626,7 @@ impl App {
             (Some(s), true) => s.start,
             (None, _) => ed.cursor,
         };
-        match ed.doc.find(&re, from, backward) {
+        match ed.doc.find(&matcher, from, backward) {
             Some(m) => {
                 let wrapped = if backward { m.start >= from } else { m.start < from };
                 let ed = self.editor();
@@ -1622,12 +1645,12 @@ impl App {
     }
 
     fn replace_current(&mut self) {
-        let Ok(re) = self.find.build() else { return };
+        let Ok(matcher) = self.find.build() else { return };
         let ed = &self.tab().editor;
         if let Some(sel) = ed.selection() {
             let text = ed.doc.slice(sel.clone());
-            if re.find(&text).is_some_and(|m| m.start() == 0 && m.end() == text.len()) {
-                let with = search::replacement(&self.find, &re, &text, &self.replace_with);
+            if matcher.find(&text, 0).is_some_and(|m| m.start == 0 && m.end == text.len()) {
+                let with = matcher.replacement(&text, &self.replace_with);
                 self.editor().replace_range(sel, &with);
             }
         }
@@ -1635,8 +1658,8 @@ impl App {
     }
 
     fn replace_all(&mut self) {
-        let re = match self.find.build() {
-            Ok(re) => re,
+        let matcher = match self.find.build() {
+            Ok(m) => m,
             Err(e) => return self.notify(e),
         };
         if self.tab().editor.doc.large {
@@ -1644,11 +1667,11 @@ impl App {
         }
         let doc = &self.tab().editor.doc;
         let edits: Vec<(Range<usize>, Vec<u8>)> = doc
-            .find_all(&re)
+            .find_all(&matcher)
             .into_iter()
             .map(|r| {
                 let text = doc.slice(r.clone());
-                let with = search::replacement(&self.find, &re, &text, &self.replace_with);
+                let with = matcher.replacement(&text, &self.replace_with);
                 (r, with)
             })
             .collect();
@@ -1675,25 +1698,43 @@ impl App {
     }
 
     fn open_project_search(&mut self) {
-        let query = self.tab().editor.selected_text().filter(|t| !t.contains('\n')).unwrap_or_else(|| self.find.query.clone());
-        self.dialog = Some(
-            Dialog::new(DialogKind::FindInProject, "Find in Project")
-                .input("Find:", &query)
-                .check("Match case", self.find.match_case)
-                .check("Whole word", self.find.whole_word)
-                .check("Regex", self.find.regex)
-                .list(Vec::new())
-                .buttons(&[])
-                .width(100),
-        );
+        let selected = self.tab().editor.selected_text();
+        let multiline = selected.as_deref().is_some_and(|t| t.contains('\n'));
+        let query = selected.filter(|t| !t.contains('\n')).unwrap_or_else(|| self.find.query.clone());
+        let mut d = Dialog::new(DialogKind::FindInProject, "Find in Project")
+            .input("Find:", &query)
+            .check("Match case", self.find.match_case)
+            .check("Whole word", self.find.whole_word)
+            .check("Regex", self.find.regex)
+            .list(Vec::new())
+            .buttons(&[])
+            .width(100);
+        if multiline {
+            d = d.message(["Multi-line search isn't supported; enter a single-line query."]);
+        }
+        self.dialog = Some(d);
+        self.search_generation += 1;
+        self.search_job = None;
         self.search_query = None;
         self.project_matches.clear();
     }
 
     fn start_project_search(&mut self, opts: FindOptions) {
-        let re = match opts.build() {
-            Ok(re) => re,
-            Err(e) => return self.notify(e),
+        let matcher = match opts.build() {
+            Ok(m) => m,
+            Err(e) => {
+                // Cancel any running search so its results don't overwrite the error.
+                self.search_generation += 1;
+                self.search_job = None;
+                self.project_matches.clear();
+                if let Some(d) = &mut self.dialog {
+                    d.message = vec![e];
+                    if let Some(list) = &mut d.list {
+                        list.set_items(Vec::new());
+                    }
+                }
+                return;
+            }
         };
         self.search_generation += 1;
         self.project_matches.clear();
@@ -1705,7 +1746,7 @@ impl App {
         let filter = self.explorer.filter.clone();
         let max = self.config.search_max_results;
         self.search_job = Some(SearchJob::spawn(move |cancel| {
-            search::search_project(&root, &re, &filter, max, limit, cancel, |batch| {
+            search::search_project(&root, &matcher, &filter, max, limit, cancel, |batch| {
                 let _ = tx.send(AppEvent::ProjectMatches { generation, matches: batch, done: false });
             });
             let _ = tx.send(AppEvent::ProjectMatches { generation, matches: Vec::new(), done: true });
@@ -1975,6 +2016,12 @@ impl App {
                 }
             }
             DialogKind::FindInProject => {
+                if d.text(0).contains('\n') || d.text(0).contains('\r') {
+                    let mut d = d;
+                    d.message = vec!["Multi-line search isn't supported".into()];
+                    self.dialog = Some(d);
+                    return;
+                }
                 let opts =
                     FindOptions { query: d.text(0).to_string(), match_case: d.checked(0), whole_word: d.checked(1), regex: d.checked(2) };
                 if self.search_query.as_ref() != Some(&opts) || d.selected().is_none() {

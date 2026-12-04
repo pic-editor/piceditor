@@ -36,7 +36,7 @@ The UI thread never blocks on disk scans, git, language servers or `PATH` lookup
 | `command.rs`, `keymap.rs`, `menu.rs` | Command list with config names, key chords and bindings, menus with submenus and context menus |
 | `dialog.rs` | A generic Dialog: inputs, checkboxes, a list, buttons, focus and mouse handling |
 | `explorer.rs` | File tree model and file operations (create, rename, move to Trash) |
-| `search.rs` | Find options to regex, fuzzy matching for Quick open, the project file walker and filter, Find in Project |
+| `search.rs` | Find options to a literal or regex matcher, fuzzy matching for Quick open, the project file walker and filter, Find in Project |
 | `syntax.rs` | tree-sitter: incremental parsing straight from the piece table, highlight queries for the visible range only |
 | `lsp/` | Language server client: JSON-RPC framing, UTF-16 position conversion, requests and responses |
 | `git.rs` | Branch, file statuses and line markers with `gix` (pure Rust, no `git` binary) |

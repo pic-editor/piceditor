@@ -10,6 +10,7 @@ use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthChar;
 
 use crate::document::{Document, Indent};
+use crate::language::CommentSyntax;
 
 static TAB_WIDTH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(4);
 
@@ -121,6 +122,38 @@ fn class(b: u8) -> CharClass {
         b if b.is_ascii_alphanumeric() || b >= 0x80 => CharClass::Word,
         _ => CharClass::Punct,
     }
+}
+
+fn leading_whitespace(bytes: &[u8]) -> usize {
+    bytes.iter().take_while(|&&b| b == b' ' || b == b'\t').count()
+}
+
+/// Where `pos` ends up after deleting `range`.
+fn map_delete(pos: usize, range: Range<usize>) -> usize {
+    if pos <= range.start {
+        pos
+    } else if pos >= range.end {
+        pos - range.len()
+    } else {
+        range.start
+    }
+}
+
+/// The bytes between `open` and `close` when `text` is wrapped by them,
+/// allowing one space after `open` and before `close`.
+fn block_inner(text: &[u8], open: &[u8], close: &[u8]) -> Option<Range<usize>> {
+    if text.len() < open.len() + close.len() || !text.starts_with(open) || !text.ends_with(close) {
+        return None;
+    }
+    let mut start = open.len();
+    if text.get(start) == Some(&b' ') {
+        start += 1;
+    }
+    let mut end = text.len() - close.len();
+    if end > start && text.get(end - 1) == Some(&b' ') {
+        end -= 1;
+    }
+    Some(start..end)
 }
 
 pub struct Editor {
@@ -605,6 +638,145 @@ impl Editor {
         }
     }
 
+    /// Adds or removes the Language's comment markers on the selected lines
+    /// (or the cursor line). A line comment wins when the Language has one;
+    /// otherwise the selection is wrapped in a block comment.
+    pub fn toggle_comment(&mut self, syntax: CommentSyntax) {
+        if !self.check_writable() {
+            return;
+        }
+        if let Some(token) = syntax.line {
+            self.toggle_line_comment(token);
+        } else if let Some((open, close)) = syntax.block {
+            self.toggle_block_comment(open, close);
+        } else {
+            self.message = Some("This language has no comment syntax".into());
+        }
+    }
+
+    fn toggle_line_comment(&mut self, token: &str) {
+        let lines = self.selected_lines();
+        let had_selection = self.selection().is_some();
+        let cursor_line = self.cursor_line();
+        let marker = token.as_bytes();
+
+        // Blank lines take no part in the comment/uncomment decision.
+        let mut saw_content = false;
+        let mut all_commented = true;
+        for line in lines.clone() {
+            let bytes = self.doc.line_bytes(line);
+            let indent = leading_whitespace(&bytes);
+            if indent == bytes.len() {
+                continue;
+            }
+            saw_content = true;
+            if !bytes[indent..].starts_with(marker) {
+                all_commented = false;
+            }
+        }
+        if !saw_content {
+            return;
+        }
+
+        self.doc.break_undo_group();
+        let mut cursor = self.cursor;
+        if all_commented {
+            for line in lines.clone().rev() {
+                let bytes = self.doc.line_bytes(line);
+                let indent = leading_whitespace(&bytes);
+                if indent == bytes.len() {
+                    continue;
+                }
+                let at = self.doc.line_start(line) + indent;
+                let mut remove = marker.len();
+                if bytes.get(indent + remove) == Some(&b' ') {
+                    remove += 1;
+                }
+                if line == cursor_line {
+                    cursor = map_delete(cursor, at..at + remove);
+                }
+                self.doc.delete(at..at + remove, self.cursor);
+            }
+        } else {
+            let mut insert = marker.to_vec();
+            insert.push(b' ');
+            for line in lines.clone().rev() {
+                let bytes = self.doc.line_bytes(line);
+                let indent = leading_whitespace(&bytes);
+                if indent == bytes.len() || bytes[indent..].starts_with(marker) {
+                    continue;
+                }
+                let at = self.doc.line_start(line) + indent;
+                if line == cursor_line && cursor >= at {
+                    cursor += insert.len();
+                }
+                self.doc.insert(at, &insert, self.cursor);
+            }
+        }
+        self.doc.break_undo_group();
+
+        if had_selection {
+            self.select_lines(lines);
+        } else {
+            self.cursor = cursor.min(self.doc.len());
+            self.preferred_col = None;
+            self.follow_cursor = true;
+        }
+    }
+
+    fn toggle_block_comment(&mut self, open: &str, close: &str) {
+        let (range, had_selection) = match self.selection() {
+            Some(sel) => (sel, true),
+            None => {
+                let line = self.cursor_line();
+                let bytes = self.doc.line_bytes(line);
+                let start = self.doc.line_start(line) + leading_whitespace(&bytes);
+                (start..self.doc.content_end(line), false)
+            }
+        };
+        if range.is_empty() {
+            return;
+        }
+
+        let text = self.doc.slice(range.clone());
+        let (open_b, close_b) = (open.as_bytes(), close.as_bytes());
+        self.doc.break_undo_group();
+        match block_inner(&text, open_b, close_b) {
+            Some(inner) => {
+                // Unwrap: remove the close side first so the open offsets stay valid.
+                let open_end = range.start + inner.start;
+                let close_start = range.start + inner.end;
+                let mut cursor = map_delete(self.cursor, close_start..range.end);
+                cursor = map_delete(cursor, range.start..open_end);
+                self.doc.delete(close_start..range.end, self.cursor);
+                self.doc.delete(range.start..open_end, self.cursor);
+                if had_selection {
+                    self.select(range.start..range.start + inner.len());
+                } else {
+                    self.cursor = cursor.min(self.doc.len());
+                    self.preferred_col = None;
+                    self.follow_cursor = true;
+                }
+            }
+            None => {
+                let prefix = format!("{open} ");
+                let suffix = format!(" {close}");
+                self.doc.insert(range.end, suffix.as_bytes(), self.cursor);
+                self.doc.insert(range.start, prefix.as_bytes(), self.cursor);
+                if had_selection {
+                    self.select(range.start..range.end + prefix.len() + suffix.len());
+                } else {
+                    if self.cursor >= range.start {
+                        self.cursor += prefix.len();
+                    }
+                    self.preferred_col = None;
+                    self.follow_cursor = true;
+                }
+            }
+        }
+        self.doc.break_undo_group();
+    }
+
     /// Removes the selection, returning its text (for Cut).
     pub fn cut(&mut self) -> Option<String> {
         let text = self.selected_text()?;
@@ -946,6 +1118,64 @@ mod tests {
         assert_eq!(text(&e), "a\nb\nc");
         e.undo();
         assert_eq!(text(&e), "    a\n    b\nc");
+    }
+
+    fn line_comments() -> CommentSyntax {
+        CommentSyntax { line: Some("//"), block: None }
+    }
+
+    #[test]
+    fn toggle_line_comment_skips_blank_lines_and_is_one_undo_step() {
+        let mut e = editor("    foo\nbar\n\nbaz");
+        e.toggle_comment(line_comments());
+        assert_eq!(text(&e), "    // foo\nbar\n\nbaz");
+        e.toggle_comment(line_comments());
+        assert_eq!(text(&e), "    foo\nbar\n\nbaz");
+        e.undo();
+        assert_eq!(text(&e), "    // foo\nbar\n\nbaz", "the toggle is one undo step");
+
+        e.select_all();
+        e.toggle_comment(line_comments());
+        assert_eq!(text(&e), "    // foo\n// bar\n\n// baz");
+        e.toggle_comment(line_comments());
+        assert_eq!(text(&e), "    foo\nbar\n\nbaz", "all commented lines are uncommented");
+    }
+
+    #[test]
+    fn toggle_line_comment_keeps_the_cursor_in_place() {
+        let mut e = editor("foo bar");
+        e.go_to(4);
+        e.toggle_comment(line_comments());
+        assert_eq!(text(&e), "// foo bar");
+        assert_eq!(e.cursor, 7);
+        e.toggle_comment(line_comments());
+        assert_eq!(text(&e), "foo bar");
+        assert_eq!(e.cursor, 4);
+    }
+
+    #[test]
+    fn toggle_block_comment_wraps_and_unwraps() {
+        let syntax = CommentSyntax { line: None, block: Some(("<!--", "-->")) };
+        let mut e = editor("    <p>hi</p>");
+        e.toggle_comment(syntax);
+        assert_eq!(text(&e), "    <!-- <p>hi</p> -->");
+        e.toggle_comment(syntax);
+        assert_eq!(text(&e), "    <p>hi</p>");
+        e.undo();
+        assert_eq!(text(&e), "    <!-- <p>hi</p> -->");
+    }
+
+    #[test]
+    fn toggle_block_comment_wraps_a_multi_line_selection() {
+        let syntax = CommentSyntax { line: None, block: Some(("/*", "*/")) };
+        let mut e = editor("a\nb");
+        e.select_all();
+        e.toggle_comment(syntax);
+        assert_eq!(text(&e), "/* a\nb */");
+        assert_eq!(e.selection(), Some(0..9));
+        e.toggle_comment(syntax);
+        assert_eq!(text(&e), "a\nb");
+        assert_eq!(e.selection(), Some(0..3));
     }
 
     #[test]

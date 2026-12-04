@@ -4,6 +4,16 @@ Notable changes to PIC Editor. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+
+- Comment/Uncomment (Ctrl+/) in the Code menu: toggles the language's line comments on the selected lines, or wraps HTML/CSS/Markdown/JSON in a block comment.
+- Long literal searches in Find in Project, including accented text, no longer hit the regex engine's size limit.
+
+### Fixed
+
+- Multi-line queries in Find in Project show a clear message instead of being silently turned into spaces and finding nothing.
+- Pasting into a Dialog input is linear again, so long pastes don't freeze the editor.
+
 ## [0.1.0] - 2026-12-01
 
 First public version, in development.

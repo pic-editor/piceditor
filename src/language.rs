@@ -3,6 +3,15 @@
 
 use std::path::Path;
 
+/// Comment delimiters for a Language, used by the Comment/Uncomment command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommentSyntax {
+    /// Prefix for a whole-line comment, e.g. `//`.
+    pub line: Option<&'static str>,
+    /// `(open, close)` for wrapping a block, e.g. `("/*", "*/")`.
+    pub block: Option<(&'static str, &'static str)>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Language {
     Rust,
@@ -144,6 +153,30 @@ impl Language {
         }
     }
 
+    /// Delimiters for Comment/Uncomment. Languages with a line comment use it
+    /// even for multi-line selections; the block form is only used by languages
+    /// without one (HTML, CSS, Markdown, JSON).
+    pub fn comment_syntax(self) -> CommentSyntax {
+        let (line, block) = match self {
+            Language::Rust
+            | Language::C
+            | Language::Cpp
+            | Language::Go
+            | Language::JavaScript
+            | Language::TypeScript
+            | Language::Tsx
+            | Language::Java
+            | Language::CSharp
+            | Language::Php => (Some("//"), Some(("/*", "*/"))),
+            Language::Python | Language::Ruby | Language::Bash | Language::Yaml | Language::Toml => (Some("#"), None),
+            Language::Sql => (Some("--"), Some(("/*", "*/"))),
+            Language::Lua => (Some("--"), Some(("--[[", "]]"))),
+            Language::Html | Language::Markdown => (None, Some(("<!--", "-->"))),
+            Language::Css | Language::Json => (None, Some(("/*", "*/"))),
+        };
+        CommentSyntax { line, block }
+    }
+
     /// Human-readable name for the Status bar.
     pub fn name(self) -> &'static str {
         match self {
@@ -190,5 +223,18 @@ mod tests {
     fn tsx_shares_typescript_config() {
         assert_eq!(Language::Tsx.config_key(), "typescript");
         assert_eq!(Language::Tsx.lsp_id(), "typescriptreact");
+    }
+
+    #[test]
+    fn every_language_has_a_comment_form() {
+        for lang in Language::ALL {
+            let syntax = lang.comment_syntax();
+            assert!(syntax.line.is_some() || syntax.block.is_some(), "{lang:?}");
+        }
+        assert_eq!(Language::Rust.comment_syntax().line, Some("//"));
+        assert_eq!(Language::Python.comment_syntax().line, Some("#"));
+        assert_eq!(Language::Html.comment_syntax().line, None);
+        assert_eq!(Language::Html.comment_syntax().block, Some(("<!--", "-->")));
+        assert_eq!(Language::Css.comment_syntax().block, Some(("/*", "*/")));
     }
 }
