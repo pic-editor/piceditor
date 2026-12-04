@@ -66,14 +66,16 @@ impl Input {
         false
     }
 
-    /// Inserts pasted text (newlines become spaces).
+    /// Inserts pasted text in one step (newlines become spaces), so long
+    /// pastes stay linear instead of rescanning the text for every character.
     pub fn paste(&mut self, text: &str) {
-        for c in text.chars() {
-            let c = if c == '\n' || c == '\r' { ' ' } else { c };
-            let i = self.byte_index(self.cursor);
-            self.text.insert(i, c);
-            self.cursor += 1;
+        let clean: String = text.chars().map(|c| if c == '\n' || c == '\r' { ' ' } else { c }).collect();
+        if clean.is_empty() {
+            return;
         }
+        let at = self.byte_index(self.cursor);
+        self.cursor += clean.chars().count();
+        self.text.insert_str(at, &clean);
     }
 }
 
@@ -451,6 +453,15 @@ mod tests {
         i.handle_key(&key(KeyCode::Left));
         i.handle_key(&key(KeyCode::Char('X')));
         assert_eq!(i.text, "açXã");
+    }
+
+    #[test]
+    fn paste_inserts_at_once_and_normalizes_newlines() {
+        let mut i = Input::new("", "ab");
+        i.handle_key(&key(KeyCode::Left));
+        i.paste("x\ny");
+        assert_eq!(i.text, "ax yb");
+        assert_eq!(i.cursor, 4);
     }
 
     #[test]

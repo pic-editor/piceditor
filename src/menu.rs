@@ -71,7 +71,19 @@ pub fn menus() -> Vec<Menu> {
             title: "Search",
             items: vec![c(Find), c(FindNext), c(FindPrevious), c(Replace), c(FindInProject), Separator, c(GoToLine), c(GoToDefinition)],
         },
-        Menu { title: "Code", items: vec![c(Completion), c(Hover), c(FormatDocument), c(Problems), Separator, c(RestartLanguageServers)] },
+        Menu {
+            title: "Code",
+            items: vec![
+                c(ToggleComment),
+                Separator,
+                c(Completion),
+                c(Hover),
+                c(FormatDocument),
+                c(Problems),
+                Separator,
+                c(RestartLanguageServers),
+            ],
+        },
         Menu {
             title: "View",
             items: vec![

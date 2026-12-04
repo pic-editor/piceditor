@@ -122,6 +122,11 @@ const DEFAULTS: &[(&str, Command)] = &[
     ("ctrl+c", Command::Copy),
     ("ctrl+v", Command::Paste),
     ("ctrl+a", Command::SelectAll),
+    ("ctrl+/", Command::ToggleComment),
+    // Terminals without the kitty protocol send Ctrl+/ as the Ctrl+_ control
+    // byte, which crossterm reports as Ctrl+_ in some cases and Ctrl+7 in others.
+    ("ctrl+_", Command::ToggleComment),
+    ("ctrl+7", Command::ToggleComment),
     ("ctrl+f", Command::Find),
     ("f3", Command::FindNext),
     ("shift+f3", Command::FindPrevious),
@@ -192,7 +197,18 @@ mod tests {
         assert_eq!(k.to_string(), "Ctrl+Shift+F");
         assert_eq!(KeyChord::parse("f12").unwrap().code, KeyCode::F(12));
         assert_eq!(KeyChord::parse("ctrl+space").unwrap().to_string(), "Ctrl+Space");
+        assert_eq!(KeyChord::parse("ctrl+/").unwrap().to_string(), "Ctrl+/");
+        assert_eq!(KeyChord::parse("ctrl+_").unwrap().to_string(), "Ctrl+_");
         assert!(KeyChord::parse("hyper+x").is_none());
+    }
+
+    #[test]
+    fn ctrl_slash_toggles_comments() {
+        let (km, _) = Keymap::new(&HashMap::new());
+        assert_eq!(km.get(&KeyChord::parse("ctrl+/").unwrap()), Some(Command::ToggleComment));
+        assert_eq!(km.get(&KeyChord::parse("ctrl+_").unwrap()), Some(Command::ToggleComment));
+        assert_eq!(km.get(&KeyChord::parse("ctrl+7").unwrap()), Some(Command::ToggleComment));
+        assert_eq!(km.chord_for(Command::ToggleComment).unwrap().to_string(), "Ctrl+/");
     }
 
     #[test]

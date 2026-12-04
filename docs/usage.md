@@ -49,7 +49,10 @@ Every command, its key and its config name are listed in **Help > Keyboard Short
 | Ctrl+X / Ctrl+C / Ctrl+V | Cut / Copy / Paste |
 | Ctrl+A | Select all |
 | Tab / Shift+Tab | Indent / dedent (whole lines when the selection spans lines) |
+| Ctrl+/ | Comment / uncomment the selected lines (or the cursor line) |
 | Enter | New line, keeping the current indentation |
+
+Comment/Uncomment uses the language's line comment (`//`, `#`, `--`) and preserves indentation; blank lines are skipped. Languages without a line comment (HTML, CSS, Markdown, JSON) are wrapped in a block comment instead. Press it again to undo the comment.
 
 Undo works in steps: a typed word, a paste or a replace is one step. Undo history is kept until you close the file, including across saves.
 
@@ -76,7 +79,7 @@ Hold Shift with any of these to select.
 | Ctrl+T | Find in Project |
 | Ctrl+G | Go to line (`120` or `120:8` for a column) |
 
-Find and Replace support *Match case*, *Whole word* and *Regex*. With Regex on, the replacement can use groups like `$1`. Find in Project respects `.gitignore` and skips binary files.
+Find and Replace support *Match case*, *Whole word* and *Regex*. With Regex on, the replacement can use groups like `$1`. Find in Project respects `.gitignore` and skips binary files, and handles long literal queries (including accented text) without the regex size limit. Multi-line queries aren't supported; a note says so instead of searching for something else.
 
 ### Code
 

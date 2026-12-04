@@ -41,6 +41,7 @@ commands! {
     Paste => "paste", "Paste";
     SelectAll => "select_all", "Select All";
     ToggleLineEnding => "toggle_line_ending", "Convert Line Endings (LF/CRLF)";
+    ToggleComment => "toggle_comment", "Comment/Uncomment";
     Find => "find", "Find...";
     FindNext => "find_next", "Find Next";
     FindPrevious => "find_previous", "Find Previous";

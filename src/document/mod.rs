@@ -543,43 +543,48 @@ impl Document {
         }
     }
 
-    /// Finds the first match of `re` at or after `from` (wrapping around), or
-    /// with `backward`, the last match ending at or before `from`.
-    pub fn find(&self, re: &regex::bytes::Regex, from: usize, backward: bool) -> Option<Range<usize>> {
+    /// Finds the first match of `matcher` at or after `from` (wrapping around),
+    /// or with `backward`, the last match ending at or before `from`.
+    pub fn find(&self, matcher: &crate::search::Matcher, from: usize, backward: bool) -> Option<Range<usize>> {
         let len = self.text.len();
         if len == 0 {
             return None;
         }
         // Search in overlapping windows so huge Documents are never copied whole.
+        // The overlap covers the longest possible match, so long queries also
+        // match across a window boundary.
         const WINDOW: usize = 4 << 20;
-        const OVERLAP: usize = 64 << 10;
+        const BASE_OVERLAP: usize = 64 << 10;
+        let window = WINDOW.max(matcher.max_len().saturating_mul(2));
+        let overlap = BASE_OVERLAP.max(matcher.max_len().saturating_sub(1));
+        let step = window.saturating_sub(overlap).max(1);
         let search = |range: Range<usize>, backward: bool| -> Option<Range<usize>> {
             if backward {
                 let mut end = range.end;
                 while end > range.start {
-                    let start = end.saturating_sub(WINDOW).max(range.start);
+                    let start = end.saturating_sub(window).max(range.start);
                     let bytes = self.text.slice(start..end);
-                    if let Some(m) = re.find_iter(&bytes).filter(|m| !m.is_empty()).last() {
-                        return Some(start + m.start()..start + m.end());
+                    if let Some(m) = matcher.find_last(&bytes) {
+                        return Some(start + m.start..start + m.end);
                     }
                     if start == range.start {
                         break;
                     }
-                    end = (start + OVERLAP).min(end - 1);
+                    end = (start + overlap).min(range.end);
                 }
                 None
             } else {
                 let mut start = range.start;
                 while start < range.end {
-                    let end = (start + WINDOW).min(range.end);
+                    let end = (start + window).min(range.end);
                     let bytes = self.text.slice(start..end);
-                    if let Some(m) = re.find_iter(&bytes).find(|m| !m.is_empty()) {
-                        return Some(start + m.start()..start + m.end());
+                    if let Some(m) = matcher.find(&bytes, 0) {
+                        return Some(start + m.start..start + m.end);
                     }
                     if end == range.end {
                         break;
                     }
-                    start = end.saturating_sub(OVERLAP).max(start + 1);
+                    start += step;
                 }
                 None
             }
@@ -592,10 +597,10 @@ impl Document {
         }
     }
 
-    /// All matches of `re` (non-overlapping), for Replace All.
-    pub fn find_all(&self, re: &regex::bytes::Regex) -> Vec<Range<usize>> {
+    /// All matches of `matcher` (non-overlapping), for Replace All.
+    pub fn find_all(&self, matcher: &crate::search::Matcher) -> Vec<Range<usize>> {
         let text = self.text_bytes();
-        re.find_iter(&text).filter(|m| !m.is_empty()).map(|m| m.range()).collect()
+        matcher.find_all(&text)
     }
 }
 
@@ -786,12 +791,12 @@ mod tests {
     #[test]
     fn find_wraps_and_goes_backward() {
         let d = doc("foo bar foo baz");
-        let re = regex::bytes::Regex::new("foo").unwrap();
-        assert_eq!(d.find(&re, 1, false), Some(8..11));
-        assert_eq!(d.find(&re, 12, false), Some(0..3), "wraps to the start");
-        assert_eq!(d.find(&re, 8, true), Some(0..3));
-        assert_eq!(d.find(&re, 2, true), Some(8..11), "wraps to the end");
-        assert_eq!(d.find_all(&re), vec![0..3, 8..11]);
+        let m = crate::search::FindOptions { query: "foo".into(), match_case: true, ..Default::default() }.build().unwrap();
+        assert_eq!(d.find(&m, 1, false), Some(8..11));
+        assert_eq!(d.find(&m, 12, false), Some(0..3), "wraps to the start");
+        assert_eq!(d.find(&m, 8, true), Some(0..3));
+        assert_eq!(d.find(&m, 2, true), Some(8..11), "wraps to the end");
+        assert_eq!(d.find_all(&m), vec![0..3, 8..11]);
     }
 
     #[test]

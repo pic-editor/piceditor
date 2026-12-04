@@ -150,6 +150,7 @@ The pattern is matched against the file name and against the path from the proje
 [keybindings]
 "ctrl+t" = "quick_open"          # rebind
 "ctrl+shift+f" = "find_in_project"
+"ctrl+/" = "toggle_comment"
 "f5" = ""                        # unbind
 ```
 
