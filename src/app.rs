@@ -1588,7 +1588,9 @@ impl App {
 
     fn open_find(&mut self, replace: bool) {
         let ed = &self.tab().editor;
-        let query = ed.selected_text().filter(|t| !t.contains('\n') && t.len() < 200).unwrap_or_else(|| self.find.query.clone());
+        // Only the current selection seeds the field; reopening Find starts empty
+        // so the previous query doesn't have to be erased first.
+        let query = ed.selected_text().filter(|t| !t.contains('\n') && t.len() < 200).unwrap_or_default();
         let mut d = if replace {
             Dialog::new(DialogKind::Replace, "Replace").input("Find:", &query).input("Replace with:", &self.replace_with).buttons(&[
                 "Find Next",
@@ -1700,7 +1702,9 @@ impl App {
     fn open_project_search(&mut self) {
         let selected = self.tab().editor.selected_text();
         let multiline = selected.as_deref().is_some_and(|t| t.contains('\n'));
-        let query = selected.filter(|t| !t.contains('\n')).unwrap_or_else(|| self.find.query.clone());
+        // Only the current selection seeds the field; reopening starts empty so
+        // the previous query doesn't have to be erased first.
+        let query = selected.filter(|t| !t.contains('\n')).unwrap_or_default();
         let mut d = Dialog::new(DialogKind::FindInProject, "Find in Project")
             .input("Find:", &query)
             .check("Match case", self.find.match_case)
