@@ -15,6 +15,11 @@ categories = ["text-editors", "command-line-utilities"]
 name = "pe"
 path = "src/main.rs"
 
+[features]
+# The iced front end shares this crate; its modules are compiled only when the
+# GUI work is built with --features gui.
+gui = []
+
 # Linux packages built by the Release workflow with cargo-deb and
 # cargo-generate-rpm. The binary is statically linked (musl), so there are no
 # runtime dependencies.
